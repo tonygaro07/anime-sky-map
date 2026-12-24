@@ -37,7 +37,7 @@ header button:hover{background:#fff;color:#1558c4}
 #trail span{padding:4px 2px}
 #map{position:relative;height:clamp(440px,66svh,700px);z-index:2}
 #map button{position:absolute;left:0;top:0;border:0;background:none;padding:3px 6px;margin:0;color:#fff;cursor:pointer;line-height:1.15;text-align:center;font-weight:800;border-radius:10px;transition:transform .7s cubic-bezier(.2,.8,.2,1),opacity .4s;width:max-content;overflow-wrap:break-word}
-#map button span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#map button span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;padding-bottom:2px;text-wrap:balance}
 #map button:hover,#map button.on{background:#fff;color:#10204a;z-index:3}
 #map button.c{background:var(--sun);color:#10204a;border-radius:22px;padding:10px 18px;z-index:2}
 #wait{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px}
@@ -52,7 +52,7 @@ header button:hover{background:#fff;color:#1558c4}
   </header>
   <nav id="trail" aria-label="Where you have been"></nav>
   <div id="map"><p id="wait">Loading the sky…</p></div>
-  <svg class="cloud" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true"><path fill="var(--far)" d="M0 300V190q50-60 120-35 40-95 150-70 70-70 150 5 70-20 95 45 90-35 140 25 40-110 160-85 90-70 165 20 80-20 110 40 60-15 110 35v130z"/><path fill="var(--near)" d="M0 300v-50q70-50 130-10 50-60 140-25 60-50 130 10 80-20 120 30 90-60 170-15 70-60 160-10 70-35 120 20 70-40 130-10 50-20 100 10v50z"/></svg>
+  <svg class="cloud" viewBox="0 0 1200 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path fill="var(--far)" d="M0 300V190q50-60 120-35 40-95 150-70 70-70 150 5 70-20 95 45 90-35 140 25 40-110 160-85 90-70 165 20 80-20 110 40 60-15 110 35v130z"/><path fill="var(--near)" d="M0 300v-50q70-50 130-10 50-60 140-25 60-50 130 10 80-20 120 30 90-60 170-15 70-60 160-10 70-35 120 20 70-40 130-10 50-20 100 10v50z"/></svg>
   <svg class="edge" viewBox="0 0 1200 46" preserveAspectRatio="none" aria-hidden="true"><path fill="var(--bg)" d="M0 46V30q40-28 90-10 50-32 120-4 70-24 120 8 80-30 150-4 60-32 130 0 70-26 130 2 60-28 130 0 70-22 120 6 60-24 110-2 60-12 100 6v14z"/></svg>
 </section>
 
@@ -143,18 +143,19 @@ function draw(){
   P.forEach((p,r)=>{if(!r)return;p.d=.27+.73*Math.sqrt(r/(n-1));const g=r*2.39996;p.x=Math.cos(g)*p.d;p.y=Math.sin(g)*p.d});
   const M=[];for(let a=1;a<n;a++)for(let b=a+1;b<n;b++)M.push([a,b,sim(P[a].i,P[b].i)]);
   const ms=M.map(m=>m[2]).sort((a,b)=>a-b),lo=ms[ms.length*.05|0]??0,hi=ms[ms.length*.97|0]??1;
-  for(const m of M)m[2]=1.7-1.45*Math.min(1,Math.max(0,(m[2]-lo)/(hi-lo||1)));
+  for(const m of M)m[2]=1.75-1.1*Math.min(1,Math.max(0,(m[2]-lo)/(hi-lo||1)));
   for(let k=0;k<160;k++){const e=.05*(1-k/160);
     for(const[a,b,d]of M){const p=P[a],q=P[b],dx=q.x-p.x,dy=q.y-p.y,l=Math.hypot(dx,dy)||.01,f=e*(l-d)/l;p.x+=dx*f;p.y+=dy*f;q.x-=dx*f;q.y-=dy*f}
-    for(let r=1;r<n;r++){const p=P[r],l=Math.hypot(p.x,p.y)||.01;p.x*=p.d/l;p.y*=p.d/l}}
-  const cx=w/2,cy=h/2-8,rx=w/2-(small?48:80),ry=h/2-30;
+    let gx=0,gy=0;for(let r=1;r<n;r++){gx+=P[r].x/(n-1);gy+=P[r].y/(n-1)}
+    for(let r=1;r<n;r++){const p=P[r];p.x-=gx;p.y-=gy;const l=Math.hypot(p.x,p.y)||.01;p.x*=p.d/l;p.y*=p.d/l}}
+  const cx=w/2,cy=h/2-22,rx=w/2-(small?48:80),ry=h/2-52;
   for(const p of P){p.X=cx+p.x*rx;p.Y=cy+p.y*ry}
   // push labels apart until none overlap
   for(let k=0;k<500;k++){let hit=0;
     for(let a=0;a<n;a++)for(let b=a+1;b<n;b++){const p=P[a],q=P[b],ox=p.w+q.w-Math.abs(p.X-q.X),oy=p.h+q.h-Math.abs(p.Y-q.Y);
       if(ox>0&&oy>0){hit=1;const fx=a?.5:0;
         if(ox<oy*1.6){const s=(p.X<q.X?1:-1)*(ox+.5);p.X-=s*fx;q.X+=s*(1-fx)}else{const s=(p.Y<q.Y?1:-1)*(oy+.5);p.Y-=s*fx;q.Y+=s*(1-fx)}}}
-    for(const p of P){if(!p.r){p.X=cx;p.Y=cy;continue}p.X=Math.min(w-p.w-2,Math.max(p.w+2,p.X));p.Y=Math.min(h-p.h-14,Math.max(p.h+2,p.Y))}
+    for(const p of P){if(!p.r){p.X=cx;p.Y=cy;continue}p.X=Math.min(w-p.w-2,Math.max(p.w+2,p.X));p.Y=Math.min(h-p.h-48,Math.max(p.h+2,p.Y))}
     if(!hit)break}
   // whatever still collides is the least similar one: drop it
   const kept=[];for(const p of P){if(kept.some(q=>p.w+q.w-Math.abs(p.X-q.X)>5&&p.h+q.h-Math.abs(p.Y-q.Y)>4)){p.b.remove();nodes.delete(p.i)}else kept.push(p)}
