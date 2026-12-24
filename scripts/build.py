@@ -73,10 +73,10 @@ for k,r in enumerate(reps):
     rows.append(dict(i=r['id'],t=t,a=sorted(al,key=len)[:14],y=r['seasonYear'],f=r['format'],s=r['averageScore'],e=r['episodes'],n=len(r['fam']),st=st[0]['name'] if st else '',g=r['genres'],tg=tg,r=rec[k],p=r['popularity']))
 QT,QE=q(TY),q(EY)
 for k,o in enumerate(rows): o['vt']=base64.b64encode(QT[k].tobytes()).decode(); o['ve']=base64.b64encode(QE[k].tobytes()).decode()
-os.makedirs('site',exist_ok=True)
+os.makedirs('docs',exist_ok=True)
 j=lambda o:json.dumps(o,ensure_ascii=False,separators=(',',':'))
-open('site/anime.json','w').write('[\n'+',\n'.join(map(j,rows))+'\n]'); open('site/tags.json','w').write(j(tl))
-print(os.path.getsize('site/anime.json'))
+open('docs/anime.json','w').write('[\n'+',\n'.join(map(j,rows))+'\n]'); open('docs/tags.json','w').write(j(tl))
+print(os.path.getsize('docs/anime.json'))
 Z=lambda x:(x-x.mean())/x.std()
 def near(k,w=(.45,.20,.35)):
     a=Z(TY@TY[k]);b=Z(EY@EY[k]);c=np.zeros(N)

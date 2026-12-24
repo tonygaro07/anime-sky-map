@@ -2,7 +2,9 @@
 
 A [Music-Map](https://www.music-map.com/) for anime. Type a title and similar anime float around it: the closer the name, the more alike they are.
 
-Private project, for personal use only.
+Live page: https://tonygaro07.github.io/anime-sky-map/
+
+A small personal, non-commercial project.
 
 ```mermaid
 flowchart LR
@@ -19,7 +21,7 @@ flowchart LR
 ## Run it
 
 ```bash
-cd site && python3 -m http.server 8000   # then open http://localhost:8000
+cd docs && python3 -m http.server 8000   # then open http://localhost:8000
 ```
 
 Opening `index.html` by double-clicking won't work: the page fetches its data, so it needs a web server.
@@ -32,12 +34,12 @@ python3 scripts/pull.py    # about 5 minutes, AniList limits the request rate
 python3 scripts/build.py   # first run 10+ minutes (embeddings), then cached
 ```
 
-Run both from the repo root. They write `site/anime.json` and `site/tags.json`.
+Run both from the repo root. They write `docs/anime.json` and `docs/tags.json`.
 
 | File | What it does |
 |---|---|
 | `scripts/pull.py` | Downloads titles, tags, synopses and recommendations from AniList |
 | `scripts/build.py` | Merges franchises and computes the similarity vectors |
-| `site/index.html` | The whole app: search, scoring, layout, sliders |
+| `docs/index.html` | The whole app: search, scoring, layout, sliders |
 
 Data: [AniList](https://anilist.co). Synopses are used to compute vectors only and are not stored in this repo.
