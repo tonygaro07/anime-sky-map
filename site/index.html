@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Anime sky map</title>
+<meta name="claude:search" content="An interactive similarity map for anime, in the style of Music-Map. Type a title and similar anime float around it in a blue sky: the closer the name, the more alike they are. Click a name to travel to it, see why two titles match, and set how much themes, story and viewer recommendations count. Also known as an anime recommender or discovery map.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+<style>
+:root{color-scheme:light dark;--sky:light-dark(#1558c4,#131a44);--far:light-dark(#2263cf,#1b2557);--near:light-dark(#2d6cd4,#26316b);--bg:light-dark(#fff,#0c1030);--ink:light-dark(#10204a,#e9edff);--soft:light-dark(#4b5b85,#a9b3dc);--line:light-dark(#d5def2,#2b3566);--sun:#ffd84a;--act:light-dark(#1558c4,#ffd84a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.1;margin:0;text-wrap:balance}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.sky{background:var(--sky);color:#fff;position:relative;overflow:hidden}
+header{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:16px max(16px,3vw) 0;position:relative;z-index:5}
+h1{font-size:26px;margin-right:auto}
+.find{position:relative;flex:1 1 260px;max-width:440px}
+.find input{width:100%;height:46px;border:0;border-radius:23px;padding:0 20px;background:#fff;color:#10204a}
+.find input::placeholder{color:#5a688f}
+#hits{position:absolute;inset:52px 0 auto;background:#fff;color:#10204a;border-radius:18px;padding:6px;margin:0;list-style:none;box-shadow:0 12px 30px #06184a55}
+#hits li{padding:9px 14px;border-radius:12px;cursor:pointer;display:flex;gap:10px;justify-content:space-between}
+#hits small{color:#4b5b85;flex:none}
+#hits [aria-selected=true]{background:#ffd84a}
+header button{height:46px;padding:0 20px;border:2px solid #fff;border-radius:23px;background:none;font-weight:800;cursor:pointer}
+header button:hover{background:#fff;color:#1558c4}
+#trail{display:flex;gap:6px;overflow-x:auto;padding:12px max(16px,3vw) 0;min-height:44px;position:relative;z-index:4;scrollbar-width:none;font-size:14px}
+#trail button{flex:none;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;background:none;padding:4px 2px;min-height:32px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+#trail span{padding:4px 2px}
+#map{position:relative;height:clamp(440px,66svh,700px);z-index:2}
+#map button{position:absolute;left:0;top:0;border:0;background:none;padding:3px 6px;margin:0;color:#fff;cursor:pointer;line-height:1.15;text-align:center;font-weight:800;border-radius:10px;transition:transform .7s cubic-bezier(.2,.8,.2,1),opacity .4s;width:max-content;overflow-wrap:break-word}
+#map button span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#map button:hover,#map button.on{background:#fff;color:#10204a;z-index:3}
+#map button.c{background:var(--sun);color:#10204a;border-radius:22px;padding:10px 18px;z-index:2}
+#wait{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px}
+.cloud{position:absolute;left:0;bottom:0;width:100%;height:46%;z-index:0}
+.edge{position:absolute;left:0;bottom:-1px;width:100%;height:46px;z-index:1}
+</style>
+<section class="sky">
+  <header>
+    <h1>Anime sky map</h1>
+    <div class="find"><input id="q" type="search" placeholder="Type an anime you like" aria-label="Find an anime" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="hits"><ul id="hits" role="listbox" hidden></ul></div>
+    <button id="dice">Surprise me</button>
+  </header>
+  <nav id="trail" aria-label="Where you have been"></nav>
+  <div id="map"><p id="wait">Loading the sky…</p></div>
+  <svg class="cloud" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true"><path fill="var(--far)" d="M0 300V190q50-60 120-35 40-95 150-70 70-70 150 5 70-20 95 45 90-35 140 25 40-110 160-85 90-70 165 20 80-20 110 40 60-15 110 35v130z"/><path fill="var(--near)" d="M0 300v-50q70-50 130-10 50-60 140-25 60-50 130 10 80-20 120 30 90-60 170-15 70-60 160-10 70-35 120 20 70-40 130-10 50-20 100 10v50z"/></svg>
+  <svg class="edge" viewBox="0 0 1200 46" preserveAspectRatio="none" aria-hidden="true"><path fill="var(--bg)" d="M0 46V30q40-28 90-10 50-32 120-4 70-24 120 8 80-30 150-4 60-32 130 0 70-26 130 2 60-28 130 0 70-22 120 6 60-24 110-2 60-12 100 6v14z"/></svg>
+</section>
+
+<style>
+main{padding:18px max(16px,3vw) 40px;max-width:1240px;margin:auto;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:28px 56px}
+#info h2{font-size:clamp(24px,3.4vw,34px)}
+#info p{margin:8px 0 0}
+.meta{color:var(--soft)}
+.tags{display:flex;flex-wrap:wrap;gap:6px 16px;font-weight:800;margin-top:12px}
+.why{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 14px;align-items:center;margin:16px 0 0}
+.why i{display:block;height:14px;border-radius:7px;background:var(--line);overflow:hidden}
+.why b{display:block;height:100%;border-radius:7px;background:var(--act)}
+.acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px;align-items:center}
+.acts button{height:46px;padding:0 20px;border:0;border-radius:23px;background:var(--sun);color:#10204a;font-weight:800;cursor:pointer}
+.acts a{color:var(--act);font-weight:800;padding:10px 0}
+form h2{font-size:22px;margin-bottom:6px}
+form label{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding-top:8px;font-weight:800}
+form label small{font-weight:500;color:var(--soft);font-size:14px}
+form output{font-variant-numeric:tabular-nums}
+input[type=range]{grid-column:1/-1;width:100%;height:34px;margin:0;accent-color:var(--act)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+.row label{grid-template-columns:1fr}
+select{height:46px;border-radius:14px;border:2px solid var(--line);background:var(--bg);padding:0 10px;width:100%}
+form button{margin-top:14px;min-height:44px;border:0;background:none;padding:0;color:var(--act);font-weight:800;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+footer{grid-column:1/-1;border-top:2px solid var(--line);padding-top:16px;color:var(--soft);font-size:14px}
+footer a{color:inherit}
+@media(max-width:680px){main{grid-template-columns:minmax(0,1fr)}h1{font-size:22px}.find{order:3;flex-basis:100%;max-width:none}}
+</style>
+<main>
+  <section id="info" aria-live="polite"></section>
+  <form id="tune">
+    <h2>What makes two anime close?</h2>
+    <label for="w0"><span>Themes <small>genres and weighted tags</small></span><output id="o0"></output><input type="range" id="w0" min="0" max="100" step="5" value="45"></label>
+    <label for="w1"><span>Story <small>meaning of the synopsis</small></span><output id="o1"></output><input type="range" id="w1" min="0" max="100" step="5" value="20"></label>
+    <label for="w2"><span>Viewers <small>“if you liked this” votes</small></span><output id="o2"></output><input type="range" id="w2" min="0" max="100" step="5" value="35"></label>
+    <div class="row">
+      <label for="era">Released<select id="era"><option value="0">Any year</option><option value="2020">2020 or later</option><option value="2010">2010 or later</option><option value="2000">2000 or later</option><option value="-2000">Before 2000</option></select></label>
+      <label for="fame">Popularity<select id="fame"><option value="0">Everything</option><option value="1">Well known only</option><option value="2">Hidden gems only</option></select></label>
+    </div>
+    <button type="button" id="reset">Reset to the default mix</button>
+  </form>
+  <footer>Sequels and side stories are folded into their series. Tags, scores and recommendations come from <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a>, captured 24 December 2026. This is an independent fan project.</footer>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i),map=$('map'),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const W0=[45,20,35],calm=matchMedia('(prefers-reduced-motion:reduce)'),touch=matchMedia('(hover:none)');
+let D=[],tags=[],VT,VE,DIM,cur=-1,sel=-1,near=[],trail=[],nodes=new Map(),byId=new Map();
+const norm=s=>s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+const unpack=k=>{const n=D.length,f=s=>Int8Array.from(atob(s),c=>c.charCodeAt(0));DIM=f(D[0][k]).length;const A=new Float32Array(n*DIM);D.forEach((d,i)=>{const v=f(d[k]);let s=0;for(const x of v)s+=x*x;s=Math.sqrt(s)||1;for(let j=0;j<DIM;j++)A[i*DIM+j]=v[j]/s;delete d[k]});return A};
+const dot=(A,a,b)=>{let s=0;for(let j=0,x=a*DIM,y=b*DIM;j<DIM;j++)s+=A[x+j]*A[y+j];return s};
+const zs=A=>{let m=0,v=0;for(const x of A)m+=x;m/=A.length;for(const x of A)v+=(x-m)**2;v=Math.sqrt(v/A.length)||1;return A.map(x=>(x-m)/v)};
+const cache=new Map();
+function signals(k){
+  if(cache.has(k))return cache.get(k);
+  const n=D.length,a=new Float32Array(n),b=new Float32Array(n),c=new Float32Array(n);
+  for(let i=0;i<n;i++)if(i!==k){a[i]=dot(VT,k,i);b[i]=dot(VE,k,i)}
+  let mx=1;for(const[i,w]of D[k].rec){c[i]=Math.log1p(w);mx=Math.max(mx,c[i])}
+  const r=[zs(a),zs(b),c.map(x=>x/mx*5)];cache.set(k,r);if(cache.size>200)cache.delete(cache.keys().next().value);return r}
+const weights=()=>[0,1,2].map(i=>+$('w'+i).value);
+function share(){const w=weights(),s=w[0]+w[1]+w[2];return s?w.map(x=>x/s):[1/3,1/3,1/3]}
+function rank(k,n){
+  const S=signals(k),w=share(),era=+$('era').value,fame=+$('fame').value,cut=D.length*.3,o=[];
+  for(let i=0;i<D.length;i++){if(i===k)continue;const y=D[i].y||0;
+    if(era>0&&y<era||era<0&&(y>=-era||!y)||fame===1&&i>cut||fame===2&&i<cut)continue;
+    o.push([i,w[0]*S[0][i]+w[1]*S[1][i]+w[2]*S[2][i]])}
+  return o.sort((a,b)=>b[1]-a[1]).slice(0,n)}
+
+function draw(){
+  if(cur<0)return;
+  const w=map.clientWidth,h=map.clientHeight,small=w<560,count=Math.round(Math.min(44,Math.max(14,w*h/(small?11500:16500))));
+  near=rank(cur,count);
+  const all=[[cur,0],...near],n=all.length,top=near[0]?.[1]??1,low=near.at(-1)?.[1]??0;
+  const seen=new Set(all.map(x=>x[0]));
+  for(const[i,b]of nodes)if(!seen.has(i)){b.remove();nodes.delete(i)}
+  const P=all.map(([i,s],r)=>{
+    let b=nodes.get(i),fresh=!b;
+    if(fresh){b=el('button');b.append(el('span','',D[i].t));b.dataset.i=i;nodes.set(i,b)}
+    map.append(b);
+    const c=r===0,t=c?1:(s-low)/(top-low||1);
+    b.className=c?'c':'';b.style.fontSize=(c?(small?18:24):(small?13:13.5)+t*(small?4:8))+'px';b.style.maxWidth=(c?(small?190:300):small?112:172)+'px';
+    b.setAttribute('aria-label',c?D[i].t+', at the centre':D[i].t+', number '+r+' closest');
+    return{b,i,r,t,fresh}});
+  for(const p of P){p.w=p.b.offsetWidth/2+3;p.h=p.b.offsetHeight/2+2}
+  // target distance from the centre by rank; angle from mutual similarity
+  const w8=share(),sim=(a,b)=>w8[0]*dot(VT,a,b)+(w8[1]+w8[2])*dot(VE,a,b);
+  P[0].x=P[0].y=0;P[0].d=0;
+  P.forEach((p,r)=>{if(!r)return;p.d=.27+.73*Math.sqrt(r/(n-1));const g=r*2.39996;p.x=Math.cos(g)*p.d;p.y=Math.sin(g)*p.d});
+  const M=[];for(let a=1;a<n;a++)for(let b=a+1;b<n;b++)M.push([a,b,sim(P[a].i,P[b].i)]);
+  const ms=M.map(m=>m[2]).sort((a,b)=>a-b),lo=ms[ms.length*.05|0]??0,hi=ms[ms.length*.97|0]??1;
+  for(const m of M)m[2]=1.7-1.45*Math.min(1,Math.max(0,(m[2]-lo)/(hi-lo||1)));
+  for(let k=0;k<160;k++){const e=.05*(1-k/160);
+    for(const[a,b,d]of M){const p=P[a],q=P[b],dx=q.x-p.x,dy=q.y-p.y,l=Math.hypot(dx,dy)||.01,f=e*(l-d)/l;p.x+=dx*f;p.y+=dy*f;q.x-=dx*f;q.y-=dy*f}
+    for(let r=1;r<n;r++){const p=P[r],l=Math.hypot(p.x,p.y)||.01;p.x*=p.d/l;p.y*=p.d/l}}
+  const cx=w/2,cy=h/2-8,rx=w/2-(small?48:80),ry=h/2-30;
+  for(const p of P){p.X=cx+p.x*rx;p.Y=cy+p.y*ry}
+  // push labels apart until none overlap
+  for(let k=0;k<500;k++){let hit=0;
+    for(let a=0;a<n;a++)for(let b=a+1;b<n;b++){const p=P[a],q=P[b],ox=p.w+q.w-Math.abs(p.X-q.X),oy=p.h+q.h-Math.abs(p.Y-q.Y);
+      if(ox>0&&oy>0){hit=1;const fx=a?.5:0;
+        if(ox<oy*1.6){const s=(p.X<q.X?1:-1)*(ox+.5);p.X-=s*fx;q.X+=s*(1-fx)}else{const s=(p.Y<q.Y?1:-1)*(oy+.5);p.Y-=s*fx;q.Y+=s*(1-fx)}}}
+    for(const p of P){if(!p.r){p.X=cx;p.Y=cy;continue}p.X=Math.min(w-p.w-2,Math.max(p.w+2,p.X));p.Y=Math.min(h-p.h-14,Math.max(p.h+2,p.Y))}
+    if(!hit)break}
+  // whatever still collides is the least similar one: drop it
+  const kept=[];for(const p of P){if(kept.some(q=>p.w+q.w-Math.abs(p.X-q.X)>5&&p.h+q.h-Math.abs(p.Y-q.Y)>4)){p.b.remove();nodes.delete(p.i)}else kept.push(p)}
+  for(const p of kept){const to=`translate(${p.X-p.b.offsetWidth/2}px,${p.Y-p.b.offsetHeight/2}px)`;
+    if(p.fresh&&!calm.matches){p.b.style.transition='none';p.b.style.transform=`translate(${cx+(p.X-cx)*1.35-p.w}px,${cy+(p.Y-cy)*1.35-p.h}px)`;p.b.style.opacity=0;p.b.offsetWidth;p.b.style.transition=''}
+    p.b.style.transform=to;p.b.style.opacity=1}
+  near=near.filter(x=>nodes.has(x[0]));
+  info(sel>=0&&nodes.has(sel)?sel:-1)}
+
+const FM={TV:'TV series',TV_SHORT:'TV short',MOVIE:'Film',OVA:'OVA',ONA:'Web series',SPECIAL:'Special'};
+function info(i){
+  const box=$('info');box.textContent='';sel=i;
+  for(const[k,b]of nodes)b.classList.toggle('on',k===i);
+  const x=i<0?cur:i,d=D[x];
+  box.append(el('h2','',d.t));
+  box.append(el('p','meta',[FM[d.f]||d.f,d.y,d.e&&d.e>1?d.e+' episodes':'',d.st,d.s?'scored '+d.s+'/100':'',d.n>1?d.n+' entries in the series':''].filter(Boolean).join(', ')));
+  const T=el('div','tags');
+  if(i<0){[...d.g,...[...d.tm.keys()].filter(t=>!d.g.includes(t))].slice(0,9).forEach(t=>T.append(el('span','',t)));box.append(T,el('p','meta',near.length?(touch.matches?'Tap':'Hover over')+' a name to see why it is here.'+(touch.matches?' Tap it again':' Click it')+' to move there.':'Nothing matches these filters. Widen the year or popularity.'))}
+  else{
+    const c=D[cur],S=signals(cur),pc=v=>Math.round(Math.min(1,Math.max(.03,v/5))*100),R=el('div','why');
+    const both=[...d.g.filter(g=>c.g.includes(g)),...[...d.tm].filter(([t])=>c.tm.has(t)).sort((a,b)=>b[1]*c.tm.get(b[0])-a[1]*c.tm.get(a[0])).map(x=>x[0])];
+    box.append(el('p','',(both.length?'Shares with ':'No tags in common with ')+c.t+(both.length?':':'.')));
+    both.slice(0,9).forEach(t=>T.append(el('span','',t)));if(both.length)box.append(T);
+    ['Themes','Story','Viewers'].forEach((l,j)=>{const t=el('i'),b=el('b');b.style.width=(j===2&&!S[2][i]?0:pc(S[j][i]))+'%';t.append(b);t.setAttribute('role','img');t.setAttribute('aria-label',b.style.width);R.append(el('span','',l),t)});
+    box.append(R)}
+  const A=el('div','acts');
+  if(i>=0){const b=el('button','','Move here');b.onclick=()=>go(i);A.append(b)}
+  const a=el('a','','Open on AniList');a.href='https://anilist.co/anime/'+d.i;a.target='_blank';a.rel='noopener';A.append(a);box.append(A)}
+
+function go(k,push=true){
+  if(k===cur)return info(-1);
+  cur=k;sel=-1;
+  if(push){trail=trail.filter(x=>x!==k);trail.push(k);trail=trail.slice(-12);const u='#a'+D[k].i;if(location.hash!==u)location.hash=u}
+  const t=$('trail');t.textContent='';trail.forEach((x,j)=>{if(j)t.append(el('span','','→'));const b=el('button','',D[x].t);if(x===k)b.setAttribute('aria-current','page');b.onclick=()=>go(x,true);t.append(b)});t.scrollLeft=1e6;
+  draw()}
+
+map.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;if(i===cur)return info(-1);if(ptr==='touch'&&sel!==i)return info(i);go(i)});
+let ptr='mouse';map.addEventListener('pointerdown',e=>ptr=e.pointerType,true);
+map.addEventListener('pointerover',e=>{if(e.pointerType==='touch')return;const b=e.target.closest('button');if(b&&+b.dataset.i!==sel&&+b.dataset.i!==cur)info(+b.dataset.i)});
+map.addEventListener('focusin',e=>{if(!e.target.matches(':focus-visible'))return;const i=+e.target.dataset.i;if(i!==cur)info(i)});
+
+// search
+let H=[],at=0;const q=$('q'),hits=$('hits');
+function find(s){s=norm(s);if(!s)return[];const o=[];D.forEach((d,i)=>{let b=0;d.k.forEach((k,j)=>{const v=k===s?5:k.startsWith(s)?4:k.includes(' '+s)?3:s.length>2&&k.includes(s)?2:0;b=Math.max(b,v&&v-(j?.5:0))});if(b)o.push([i,b-i/D.length*1.6])});return o.sort((a,b)=>b[1]-a[1]).slice(0,7).map(x=>x[0])}
+function list(){hits.textContent='';H.forEach((i,j)=>{const l=el('li');l.id='h'+j;l.setAttribute('role','option');l.setAttribute('aria-selected',j===at);l.append(el('span','',D[i].t),el('small','',D[i].y||''));l.onpointerdown=e=>{e.preventDefault();pick(i)};hits.append(l)});
+  if(!H.length&&q.value.trim())hits.append(el('li','','No match. Try the Japanese title.'));
+  hits.hidden=!q.value.trim();q.setAttribute('aria-expanded',!hits.hidden);H.length?q.setAttribute('aria-activedescendant','h'+at):q.removeAttribute('aria-activedescendant')}
+function pick(i){q.value='';H=[];list();q.blur();go(i)}
+q.oninput=()=>{H=find(q.value);at=0;list()};
+q.onkeydown=e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(H.length)at=(at+(e.key==='ArrowDown'?1:-1)+H.length)%H.length;list()}else if(e.key==='Enter'&&H.length)pick(H[at]);else if(e.key==='Escape'){q.value='';H=[];list()}};
+q.onblur=()=>{hits.hidden=true;q.setAttribute('aria-expanded',false)};
+
+const outs=()=>share().forEach((v,i)=>$('o'+i).textContent=Math.round(v*100)+'%');
+const save=()=>{try{localStorage.animeMix=JSON.stringify([...weights(),$('era').value,$('fame').value])}catch{}};
+$('tune').addEventListener('input',()=>{outs();save();clearTimeout(tune);tune=setTimeout(draw,60)});let tune;
+$('tune').onsubmit=e=>e.preventDefault();
+$('reset').onclick=()=>{W0.forEach((v,i)=>$('w'+i).value=v);$('era').value=$('fame').value='0';outs();save();draw()};
+$('dice').onclick=()=>go(Math.random()*Math.min(900,D.length)|0);
+try{const s=JSON.parse(localStorage.animeMix);[0,1,2].forEach(i=>$('w'+i).value=s[i]);$('era').value=s[3];$('fame').value=s[4]}catch{}
+outs();
+
+(async()=>{
+  try{
+    const get=async(u,say)=>{const r=await fetch(u);if(!r.ok)throw 0;if(!say||!r.body)return r.json();const rd=r.body.getReader(),parts=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;$('wait').textContent='Loading the sky… '+(n/1e6).toFixed(1)+' MB'}return JSON.parse(await new Blob(parts).text())};
+    [D,tags]=await Promise.all([get('anime.json',true),get('tags.json')]);
+    VT=unpack('vt');VE=unpack('ve');
+    D.forEach((d,i)=>{d.k=[d.t,...d.a].map(norm);d.rec=[];d.tm=new Map();for(let j=0;j<d.tg.length;j+=2)d.tm.set(tags[d.tg[j]],d.tg[j+1]);byId.set(d.i,i)});
+    D.forEach((d,i)=>{for(let j=0;j<d.r.length;j+=2){d.rec.push([d.r[j],d.r[j+1]]);D[d.r[j]].rec.push([i,d.r[j+1]])}});
+    await document.fonts?.load('800 16px "M PLUS Rounded 1c"').catch(()=>{});
+    $('wait').remove();
+    const fromHash=()=>byId.get(+location.hash.slice(2));
+    addEventListener('hashchange',()=>{const k=fromHash();if(k!=null&&k!==cur)go(k)});
+    go(fromHash()??byId.get(1)??0);
+    let lw=map.clientWidth,lh=map.clientHeight;const mapRo=new ResizeObserver(()=>{if(Math.abs(map.clientWidth-lw)>4||Math.abs(map.clientHeight-lh)>60){lw=map.clientWidth;lh=map.clientHeight;draw()}});mapRo.observe(map);
+  }catch(e){console.error(e);const w=$('wait')||map.appendChild(el('p'));w.id='wait';w.textContent='The anime list did not load. Reload the page to try again.'}
+})();
+}
+</script>
+</body>
+</html>
